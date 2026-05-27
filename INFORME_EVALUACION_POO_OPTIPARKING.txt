@@ -1,0 +1,1002 @@
+INFORME DE EVALUACION DEL PROYECTO OPTIPARKING
+Enfoque: Programacion Orientada a Objetos, cuatro pilares, metodologia,
+implementacion, resultados y especificacion textual para diagramas UML
+
+Fecha de revision documental: 26/05/2026
+Proyecto revisado: OptiParking Desktop
+Lenguaje principal: Python
+Condicion de la revision: se analizaron archivos y datos existentes sin
+modificar el codigo fuente ni la base de datos del proyecto.
+
+===============================================================================
+0. FUENTES REVISADAS Y ALCANCE DE VERDAD
+===============================================================================
+
+Archivos fuente revisados:
+- main.py: punto de entrada de escritorio.
+- config.py: constantes, rutas y parametros configurables.
+- desktop_app.py: interfaz Flet y coordinacion del flujo operativo.
+- core/detector.py: deteccion y seguimiento de placas con YOLO.
+- core/ocr_engine.py: lectura OCR y preprocesamiento de imagen.
+- ui/database_manager.py: esquema SQLite, persistencia y reglas de negocio.
+- ui/ticket_generator.py: comprobantes PDF con imagen QR.
+- ui/report_generator.py: reporte PDF, CSV y Excel.
+- ui/ventana_cobro.py: ventana CustomTkinter de cobro.
+- tests/test_database_manager.py: pruebas definidas para el flujo de negocio.
+- README.md: descripcion funcional y ejecucion del sistema.
+
+Evidencia material observada:
+- Base activa: data/optiparking.db.
+- Reportes PDF ya existentes: reportes/caja_diaria_2026-05-25.pdf y
+  reportes/caja_diaria_2026-05-26.pdf.
+- Recurso de pago: assets/yape_qr.jpeg.
+- Modelo de deteccion: besten.pt.
+
+Datos observados en lectura de la base activa al 26/05/2026:
+- Tickets registrados: 10.
+- Tickets ACTIVO: 7.
+- Tickets PAGADO: 3.
+- Total registrado en tickets pagados: S/ 6.51.
+- Vehiculos unicos almacenados: 8.
+- Incidencias almacenadas: 1.
+- Camaras configuradas: 1.
+- Usuarios almacenados: 3.
+- Capacidad configurada: 20 espacios.
+- Tarifa activa: S/ 10.00 por hora.
+
+Nota de honestidad:
+- Las cifras anteriores describen el contenido de la base de datos en el
+  instante de lectura; pueden cambiar cuando se use la aplicacion.
+- Las pruebas unitarias fueron leidas como evidencia de casos contemplados,
+  pero no se ejecutaron para no crear ni retirar archivos temporales dentro
+  del proyecto ante la instruccion de no modificar nada.
+
+===============================================================================
+1. ESTRUCTURA PARA LA EXPOSICION DE 7 MINUTOS
+===============================================================================
+
+La rubrica solicitada se distribuye asi:
+- 1 minuto: problema y objetivos.
+- 3 minutos: metodologia.
+- 3 minutos: implementacion y resultados.
+
+-------------------------------------------------------------------------------
+1.1 PRIMER MINUTO: PROBLEMA Y OBJETIVOS
+-------------------------------------------------------------------------------
+
+Problema identificado:
+Un estacionamiento necesita controlar entradas, salidas, cobros y ocupacion
+con trazabilidad. Si las placas se registran manualmente en todo momento se
+generan demoras, errores de digitacion, dificultad para calcular importes y
+poca informacion para supervisar disponibilidad o ingresos.
+
+Solucion planteada en el proyecto:
+OptiParking es una aplicacion de escritorio en Python que registra vehiculos
+por placa, puede leer placas mediante camara, YOLO y OCR, calcula el cobro por
+tiempo de permanencia, registra pagos, genera comprobantes y reportes, y
+mantiene los datos localmente mediante SQLite.
+
+Objetivo general:
+Implementar un sistema de escritorio para gestionar la operacion de un
+estacionamiento mediante registro de placas, control de entradas y salidas,
+calculo de cobros, persistencia local y reportes administrativos.
+
+Objetivos especificos comprobables en el codigo:
+1. Detectar y leer placas desde una camara usando seguimiento YOLO y OCR.
+2. Permitir registro manual cuando la lectura automatica no sea suficiente.
+3. Registrar entradas evitando que una placa tenga dos tickets abiertos.
+4. Calcular permanencia y monto al detectar la salida.
+5. Confirmar pagos mediante EFECTIVO, YAPE, PLIN o TARJETA.
+6. Generar comprobantes PDF que muestran placa, horas, monto y QR configurado.
+7. Producir reportes PDF, CSV y Excel por periodo.
+8. Mostrar dashboard, caja, analitica, alertas, tarifas, capacidad y camaras.
+9. Conservar la informacion en SQLite e importar bases compatibles anteriores.
+
+Guion breve sugerido:
+"El problema es controlar de forma confiable el flujo de vehiculos y el cobro
+en una playa de estacionamiento. OptiParking automatiza la captura de placas,
+mantiene un registro local persistente y calcula el importe de la salida. Su
+objetivo es integrar control operativo, caja y analitica en una aplicacion de
+escritorio, sin depender de un servidor externo."
+
+-------------------------------------------------------------------------------
+1.2 MINUTOS 2 A 4: METODOLOGIA
+-------------------------------------------------------------------------------
+
+Tipo de desarrollo identificado:
+- Aplicacion local de escritorio.
+- Arquitectura modular por responsabilidades.
+- Persistencia relacional embebida con SQLite.
+- Reconocimiento visual mediante modelo YOLO y Tesseract OCR.
+- Presentacion principal con Flet; existe tambien una ventana de cobro
+  CustomTkinter, aunque el flujo visible actual de desktop_app.py usa dialogos
+  Flet para el cobro.
+
+Tecnologias y responsabilidad real:
+- Python: implementacion completa.
+- Flet: pantalla de bienvenida, operador, dashboard, caja, analitica y ajustes.
+- SQLite: tablas, consultas, migracion e historial persistente.
+- Ultralytics YOLO: deteccion y tracking de regiones de placa.
+- ByteTrack: identificadores persistentes por vehiculo en cuadros sucesivos.
+- OpenCV: captura de video y mejoras de imagen para OCR.
+- pytesseract/Tesseract: reconocimiento del texto de placa.
+- Pillow: dibujo y exportacion de tickets/reportes PDF.
+- openpyxl: exportacion del reporte de caja en Excel.
+
+Modulos y separacion de responsabilidades:
+- config.py centraliza rutas, moneda, nombre, tarifa inicial y capacidad.
+- DatabaseManager contiene reglas del negocio y operaciones de base de datos.
+- PlateDetector encapsula la carga del modelo YOLO y su seguimiento.
+- OCREngine encapsula el tratamiento de imagen y la lectura de texto.
+- TicketGenerator genera el comprobante PDF individual.
+- ReportGenerator genera documentos de caja PDF, CSV y Excel.
+- OptiParkingDesktop coordina interfaz, camara, threads y llamadas a servicios.
+
+Flujo metodologico implementado:
+1. Inicializacion:
+   Al crear DatabaseManager, el sistema crea o completa el esquema SQLite,
+   indices, una camara inicial, tarifa inicial, tres usuarios y capacidad si
+   aun no existen.
+
+2. Captura:
+   El operador selecciona una camara y su rol: Entrada o Salida. La aplicacion
+   inicia procesos concurrentes para video, deteccion y OCR.
+
+3. Deteccion:
+   PlateDetector.track() usa YOLO con persistencia de tracking, confianza 0.35,
+   IOU 0.45 e imagen de 640 pixeles. Cada objeto puede conservar un track_id.
+
+4. Lectura OCR:
+   Se recorta el area detectada, se convierte a gris, se escala, se filtra y
+   se generan variantes de contraste/umbral. Tesseract solo admite caracteres
+   A-Z y 0-9. Una lectura valida tiene exactamente 6 caracteres.
+
+5. Confirmacion robusta:
+   Para un mismo track_id se guardan hasta 7 lecturas recientes. Una placa se
+   confirma cuando existen al menos 3 lecturas y el candidato mas frecuente
+   alcanza al menos 2 votos. Esto reduce el registro por lecturas inestables.
+
+6. Regla de entrada:
+   La placa se normaliza eliminando separadores. Si no tiene 6 caracteres se
+   rechaza. Si el vehiculo ya tiene estado ACTIVO o PENDIENTE_PAGO, no se
+   registra otra entrada y se crea una incidencia PLACA_DUPLICADA. De lo
+   contrario se crea ticket ACTIVO con token y URL de control.
+
+7. Regla de salida y cobro:
+   Al encontrar un ticket abierto, la salida calcula tiempo y monto y cambia a
+   PENDIENTE_PAGO. Si no hay ingreso abierto, registra la incidencia
+   SALIDA_SIN_INGRESO. El pago confirmado cambia el estado a PAGADO y guarda
+   fecha y metodo de pago.
+
+8. Presentacion de resultados:
+   El administrador consulta dashboard, caja, analitica, rankings, alertas y
+   parametros; ademas puede exportar reporte PDF o Excel por fechas.
+
+9. Validacion prevista:
+   El archivo tests/test_database_manager.py define pruebas para ingreso,
+   comprobante, salida, pago, reportes, tarifa, camaras, capacidad, analitica,
+   incidencias, migracion de esquema e importacion de una base anterior.
+
+-------------------------------------------------------------------------------
+1.3 MINUTOS 5 A 7: IMPLEMENTACION Y RESULTADOS
+-------------------------------------------------------------------------------
+
+Implementacion funcional visible:
+- Inicio con dos accesos: camara y administrador.
+- Administrador autenticado con usuario admin/administrador y clave tomada de
+  OPTIPARKING_ADMIN_PASSWORD, cuyo valor por defecto en el codigo es "1234".
+- Vista de camara con rol Entrada o Salida y registro manual excepcional.
+- Dashboard con ocupados, disponibles, ingresos del dia y pendientes.
+- Caja con acumulados y exportacion por rango de fechas.
+- Analitica con saturacion, proyeccion, hora pico, permanencia y alertas.
+- Configuracion de tarifa, capacidad, camaras e importacion de base SQLite.
+
+Persistencia implementada:
+Tablas SQLite encontradas en el codigo:
+- vehiculos: identifica placas unicas y tipo de vehiculo.
+- tickets: registra ingreso, salida, tiempo, tarifa, monto, estado, QR y pago.
+- camaras: almacena camaras, rol, estado y origen.
+- tarifas: conserva historico de tarifas y cual esta activa.
+- usuarios: almacena nombres, roles y estado activo.
+- incidencias: registra situaciones excepcionales.
+- configuraciones: almacena capacidad total mediante clave/valor.
+
+Estados del ticket definidos:
+- ACTIVO: vehiculo ingresado y aun dentro.
+- PENDIENTE_PAGO: salida detectada y monto calculado, pago aun no confirmado.
+- PAGADO: pago confirmado.
+- CERRADO y ANULADO: permitidos por el esquema, sin flujo principal observado
+  que los asigne en los archivos revisados.
+
+Resultados reales actualmente observados:
+- El sistema ya contiene actividad: 10 tickets y 8 vehiculos unicos.
+- Existen 3 tickets pagados que suman S/ 6.51.
+- Hay 7 tickets en estado ACTIVO.
+- Existe 1 incidencia registrada.
+- La configuracion actual contiene 20 espacios y tarifa S/ 10.00/hora.
+- Hay 2 reportes PDF de caja presentes en la carpeta reportes.
+
+Interpretacion correcta:
+- Lo anterior demuestra persistencia y produccion de reportes en la base/carpeta
+  revisada.
+- No demuestra por si solo la precision real de YOLO u OCR, porque no se
+  ejecuto una evaluacion con imagenes etiquetadas ni se encontro una metrica de
+  exactitud calculada por el proyecto.
+
+Limitaciones honestas para exponer:
+- No hay clase de dominio Vehiculo, Ticket, Pago o Camara: esos conceptos se
+  representan principalmente con tablas SQLite y diccionarios serializados.
+- No se observa una jerarquia propia de tipos de vehiculo ni estrategias de
+  pago/tarifa polimorficas.
+- La autenticacion administrativa es simple y no consulta contrasenas
+  almacenadas de usuarios; verifica una variable de entorno o "1234".
+- El codigo contempla una clase VentanaCobro con CustomTkinter, pero la
+  aplicacion Flet implementa tambien su propio dialogo de cobro.
+
+Guion breve sugerido:
+"La implementacion esta modularizada en clases de interfaz, persistencia,
+deteccion, OCR y generacion de reportes. La base activa confirma datos
+persistidos: diez tickets, tres pagados y reportes PDF existentes. Se debe ser
+preciso: el sistema implementa lectura automatica, pero no se ha calculado una
+metrica experimental de precision del reconocimiento."
+
+===============================================================================
+2. PSEUDOCODIGO DE LOS PROCESOS PRINCIPALES
+===============================================================================
+
+-------------------------------------------------------------------------------
+2.1 Inicializacion de persistencia
+-------------------------------------------------------------------------------
+
+ALGORITMO InicializarSistema
+  CREAR objeto DatabaseManager(ruta_base)
+  ABRIR conexion SQLite con claves foraneas activas
+  CREAR SI NO EXISTE tablas vehiculos, camaras, tarifas, usuarios,
+                       incidencias y configuraciones
+  CREAR O MIGRAR tabla tickets al esquema vigente
+  CREAR indices para token y busqueda por vehiculo/estado
+  SI no existe camara inicial ENTONCES
+      INSERTAR camara local hibrida conectada
+  FIN SI
+  SI no existe tarifa activa para AUTO ENTONCES
+      INSERTAR tarifa por defecto
+  FIN SI
+  INSERTAR SI NO EXISTEN usuarios Administrador, Operador Caja y Supervisor
+  INSERTAR SI NO EXISTE capacidad_total por defecto
+  CONFIRMAR transaccion
+FIN ALGORITMO
+
+-------------------------------------------------------------------------------
+2.2 Deteccion, OCR y confirmacion automatica
+-------------------------------------------------------------------------------
+
+ALGORITMO DetectarYConfirmarPlaca
+  INICIAR hilo de video, hilo de deteccion e hilo OCR
+  MIENTRAS camara este activa HACER
+      CAPTURAR cuadro de video
+      CADA cuadros planificados:
+          resultados <- YOLO.track(cuadro, persistencia=verdadero)
+          PARA CADA caja detectada HACER
+              track_id <- identificador de seguimiento o temporal
+              SUAVIZAR caja visual con caja anterior
+              RECORTAR region candidata para OCR
+          FIN PARA
+
+      PARA CADA recorte pendiente de OCR HACER
+          GENERAR variantes: contraste, umbral Otsu, adaptativo e invertido
+          LEER texto de cada variante con Tesseract
+          CONSERVAR candidatos alfanumericos de longitud 6
+          lectura <- candidato mas repetido de las variantes
+          SI lectura valida ENTONCES
+              AGREGAR lectura al historial del track_id
+              CONSERVAR solo las ultimas 7 lecturas
+              (mejor, votos) <- candidato mas frecuente
+              SI cantidad_lecturas >= 3 Y votos >= 2 ENTONCES
+                  confirmar placa mejor
+                  SI evento aun no fue encolado ENTONCES
+                      EJECUTAR operacion segun rol Entrada/Salida
+                  FIN SI
+              FIN SI
+          FIN SI
+      FIN PARA
+  FIN MIENTRAS
+FIN ALGORITMO
+
+-------------------------------------------------------------------------------
+2.3 Registro de entrada
+-------------------------------------------------------------------------------
+
+ALGORITMO ProcesarEntrada(placa, camara, tarifa)
+  placa_normalizada <- MAYUSCULAS y solo caracteres alfanumericos de placa
+  SI longitud(placa_normalizada) != 6 ENTONCES
+      RETORNAR error "placa debe contener 6 caracteres"
+  FIN SI
+  vehiculo <- BUSCAR por placa; SI no existe CREAR vehiculo
+  ticket_abierto <- BUSCAR ticket de vehiculo con estado ACTIVO
+                    o PENDIENTE_PAGO
+  SI ticket_abierto existe ENTONCES
+      REGISTRAR incidencia PLACA_DUPLICADA
+      RETORNAR error "vehiculo ya se encuentra dentro o pendiente de pago"
+  FIN SI
+  token <- GENERAR token aleatorio seguro
+  url_qr <- prefijo_ticket + "/" + token
+  CREAR ticket con hora actual, tarifa, estado ACTIVO, token, url y camara
+  RETORNAR ticket creado
+FIN ALGORITMO
+
+-------------------------------------------------------------------------------
+2.4 Calculo de importe
+-------------------------------------------------------------------------------
+
+ALGORITMO CalcularImporte(hora_ingreso, tarifa_hora, hora_salida)
+  salida <- hora_salida o momento actual
+  segundos <- MAXIMO(salida - ingreso en segundos, 60)
+  minutos_cobrables <- MAXIMO(1, REDONDEAR_HACIA_ARRIBA(segundos / 60))
+  monto <- REDONDEAR(minutos_cobrables * tarifa_hora / 60, 2)
+  tiempo_legible <- CONVERTIR minutos_cobrables a dias, horas y minutos
+  RETORNAR (tiempo_legible, monto)
+FIN ALGORITMO
+
+-------------------------------------------------------------------------------
+2.5 Salida y pago
+-------------------------------------------------------------------------------
+
+ALGORITMO RegistrarSalida(placa, camara_salida)
+  placa <- NORMALIZAR(placa)
+  ticket <- BUSCAR ticket mas reciente de placa cuyo estado sea ACTIVO
+            o PENDIENTE_PAGO
+  SI ticket no existe ENTONCES
+      REGISTRAR incidencia SALIDA_SIN_INGRESO
+      RETORNAR error
+  FIN SI
+  SI ticket.estado = ACTIVO ENTONCES
+      (tiempo, monto) <- CalcularImporte(ticket.ingreso, ticket.tarifa, ahora)
+      ACTUALIZAR ticket con salida, tiempo, monto, camara_salida
+                         y estado PENDIENTE_PAGO
+  FIN SI
+  MOSTRAR dialogo de pago
+FIN ALGORITMO
+
+ALGORITMO ConfirmarPago(ticket, metodo)
+  SI ticket.estado != PENDIENTE_PAGO ENTONCES
+      RETORNAR error "ticket no esta pendiente de pago"
+  FIN SI
+  ACTUALIZAR ticket con estado PAGADO, fecha actual y metodo en mayusculas
+  GENERAR comprobante PDF actualizado
+  RETORNAR ticket pagado
+FIN ALGORITMO
+
+-------------------------------------------------------------------------------
+2.6 Reporte y analitica
+-------------------------------------------------------------------------------
+
+ALGORITMO ObtenerReporte(fecha_inicio, fecha_fin)
+  VALIDAR que fecha_fin no sea menor a fecha_inicio
+  tickets <- CONSULTAR tickets ingresados dentro del rango
+  pagados <- FILTRAR tickets cuyo estado sea PAGADO
+  pendientes <- FILTRAR tickets cuyo estado sea PENDIENTE_PAGO
+  salidos <- FILTRAR tickets con hora de salida
+  CALCULAR duraciones, conteo por hora y eventos de entrada/salida
+  RECORRER eventos ordenados para hallar concurrencia maxima
+  CALCULAR ingresos, promedio de tiempo, hora pico y ocupacion maxima
+  CONSULTAR incidencias del periodo
+  RETORNAR estructura de reporte
+FIN ALGORITMO
+
+===============================================================================
+3. FORMULAS Y REGLAS DE NEGOCIO IMPLEMENTADAS
+===============================================================================
+
+3.1 Normalizacion de placa
+La placa se transforma a mayusculas y se eliminan caracteres que no sean
+alfanumericos:
+
+  placa_normalizada = concatenar(c para c en placa.upper() si c es alfanumerico)
+
+Regla: la entrada solo es valida si longitud(placa_normalizada) = 6.
+Formato mostrado: si posee 6 caracteres se presenta como ABC-123.
+
+3.2 Tiempo cobrable y monto
+Variables:
+- t_e: hora de entrada.
+- t_s: hora de salida, o momento actual si el ticket sigue activo.
+- T: tarifa en soles por hora.
+- delta_s: diferencia en segundos.
+- m: minutos cobrables.
+- M: monto en soles.
+
+Formulas implementadas:
+  delta_s = max(segundos(t_s - t_e), 60)
+  m       = max(1, ceil(delta_s / 60))
+  M       = round((m * T) / 60, 2)
+
+Consecuencias:
+- Se cobra como minimo 1 minuto.
+- Los segundos parciales se redondean hacia arriba al siguiente minuto.
+- El importe se redondea a dos decimales.
+- La tarifa usada queda almacenada en el ticket al ingreso; por ello una
+  actualizacion posterior de tarifa no cambia automaticamente un ticket previo.
+
+Ejemplo con la tarifa activa observada de S/ 10.00/h:
+  permanencia = 37 minutos
+  M = round(37 * 10 / 60, 2) = round(6.1666..., 2) = S/ 6.17
+
+3.3 Ocupacion actual
+Variables:
+- A: cantidad de tickets en estado ACTIVO.
+- C: capacidad total configurada.
+
+  disponibles = max(0, C - A)
+  saturacion_porcentaje = round((A / C) * 100), si C > 0
+
+Importante:
+El codigo considera como "ocupados" unicamente tickets ACTIVO en la analitica.
+Los PENDIENTE_PAGO no son sumados en esa variable.
+
+3.4 Proyeccion simple de ocupacion
+Variables:
+- E_1h: entradas en la ultima hora.
+- S_1h: salidas en la ultima hora.
+- tendencia = E_1h - S_1h.
+
+  ocupacion_estimada = min(C, max(0, A + max(0, tendencia)))
+  disponibles_estimados = max(0, C - ocupacion_estimada)
+  saturacion_estimada = round(ocupacion_estimada / C * 100), si C > 0
+
+Observacion honesta:
+Esta es una estimacion aritmetica de tendencia reciente, no un modelo
+estadistico ni de aprendizaje automatico para pronostico.
+
+3.5 Permanencia promedio
+Para tickets con salida:
+  duracion_i = max(1, entero(segundos(salida_i - entrada_i) / 60))
+  permanencia_promedio = round(sum(duracion_i) / cantidad_de_tickets)
+
+3.6 Ingresos monetarios y caja
+Solo se suman montos de tickets con estado PAGADO:
+  ingresos_periodo = sum(monto_total de tickets PAGADO cuya fecha_pago
+                          pertenece al periodo)
+  promedio_por_vehiculo_pagado = suma_montos_pagados / cantidad_pagados,
+                                  o 0 si no existen pagos.
+
+3.7 Ocupacion maxima del reporte
+El reporte crea eventos +1 para entrada y -1 para salida, los ordena en tiempo
+y busca la concurrencia maxima:
+  ocupacion_maxima_porcentaje = round(max_concurrentes / C * 100), si C > 0.
+
+3.8 Reglas de incidencias y alertas
+- PLACA_DUPLICADA: nuevo ingreso para vehiculo con ticket abierto.
+- SALIDA_SIN_INGRESO: se detecta salida sin ACTIVO o PENDIENTE_PAGO.
+- PAGO_PENDIENTE: alerta media para salida calculada aun sin pago.
+- PERMANENCIA_EXCEDIDA: alerta alta si un ACTIVO supera 24 horas.
+- CAMARA_DESCONECTADA: alerta alta si estado de camara no es CONECTADA.
+- OCUPACION_CRITICA: alerta alta cuando saturacion actual es al menos 90%.
+
+===============================================================================
+4. EVALUACION DE PROGRAMACION ORIENTADA A OBJETOS Y SUS CUATRO PILARES
+===============================================================================
+
+4.1 Veredicto general
+Si existe estructura orientada a objetos. El sistema se organiza alrededor de
+clases con responsabilidades concretas:
+- OptiParkingDesktop: interfaz y orquestacion.
+- DatabaseManager: persistencia y reglas de negocio.
+- PlateDetector: servicio de deteccion.
+- OCREngine: servicio OCR.
+- TicketGenerator: generacion de comprobantes.
+- ReportGenerator: generacion de reportes.
+- VentanaCobro: ventana especializada de cobro.
+
+Sin embargo, el modelado orientado a objetos del dominio es parcial: vehiculos,
+tickets, pagos, camaras y tarifas no son objetos/clases de dominio, sino filas
+SQLite y diccionarios. La POO esta principalmente en servicios y UI.
+
+-------------------------------------------------------------------------------
+4.2 Pilar 1: Encapsulamiento - SI EXISTE, DE FORMA PARCIAL
+-------------------------------------------------------------------------------
+
+Evidencia real:
+- DatabaseManager concentra consultas SQL, transacciones y reglas; la interfaz
+  llama a metodos como procesar_entrada(), registrar_salida_detectada() y
+  registrar_pago() sin escribir SQL.
+- OCREngine oculta el detalle del preprocesamiento y Tesseract en
+  extract_plate().
+- PlateDetector oculta parametros y llamada a YOLO en track().
+- TicketGenerator y ReportGenerator ocultan el proceso de dibujo/exportacion.
+- Se emplean metodos internos por convencion Python: _calcular_importe(),
+  _serializar_ticket(), _migrar_tickets(), _pagina_base() y _font().
+
+Limite real:
+- Python no fuerza privacidad con esos guiones bajos.
+- Muchos atributos de OptiParkingDesktop son publicos y mutables.
+- Los tickets se transmiten como diccionarios, no como objetos que protejan su
+  propio estado.
+
+Conclusion:
+Encapsulamiento operativo si; encapsulamiento riguroso del dominio, parcial.
+
+-------------------------------------------------------------------------------
+4.3 Pilar 2: Abstraccion - SI EXISTE
+-------------------------------------------------------------------------------
+
+Evidencia real:
+- La UI solicita "procesar entrada" o "registrar pago" sin conocer tablas,
+  joins, transacciones ni migraciones.
+- La UI usa detector.track(frame) y ocr.extract_plate(crop) sin manejar
+  directamente el modelo YOLO ni la configuracion de Tesseract.
+- La generacion de comprobante se reduce a generar_ticket(datos).
+- El context manager obtener_conexion() abstrae commit, rollback y cierre.
+
+Conclusion:
+El proyecto define servicios de alto nivel que ocultan detalles tecnicos
+complejos; la abstraccion es uno de sus pilares mas claros.
+
+-------------------------------------------------------------------------------
+4.4 Pilar 3: Herencia - EXISTE, PERO ES MINIMA Y DE FRAMEWORK
+-------------------------------------------------------------------------------
+
+Evidencia real:
+- ui/ventana_cobro.py declara:
+    class VentanaCobro(ctk.CTkToplevel)
+  y ejecuta super().__init__(parent). Esta clase hereda comportamiento de una
+  ventana de CustomTkinter y lo especializa para el cobro.
+
+Lo que NO existe:
+- No hay herencia entre clases propias del negocio.
+- No existe, por ejemplo, Vehiculo -> Auto/Moto, Usuario ->
+  Administrador/Operador, Pago -> PagoYape/PagoEfectivo o Reporte ->
+  ReportePDF/ReporteExcel.
+- La interfaz principal OptiParkingDesktop compone controles Flet; no se
+  observa que herede de una clase propia o de pantalla.
+
+Conclusion:
+Se puede afirmar que hay herencia tecnica en VentanaCobro; no se debe afirmar
+que el sistema explota ampliamente la herencia como modelado del negocio.
+
+-------------------------------------------------------------------------------
+4.5 Pilar 4: Polimorfismo - NO HAY EVIDENCIA SUFICIENTE DE POLIMORFISMO POO
+-------------------------------------------------------------------------------
+
+Situaciones que podrian confundirse con polimorfismo:
+- Los metodos de pago se guardan como texto, pero no hay clases diferentes que
+  implementen un mismo metodo pagar().
+- Se generan PDF y Excel, pero son metodos distintos de ReportGenerator, no
+  subclases que respondan a una interfaz comun.
+- Se usan callbacks y lambdas en la UI, lo cual da flexibilidad funcional, pero
+  no prueba polimorfismo de objetos del dominio.
+
+Conclusion verdadera:
+No se encontro una jerarquia o interfaz de clases propias con implementaciones
+intercambiables mediante un mismo mensaje. Para una evaluacion estricta, el
+pilar polimorfismo no esta implementado de forma demostrable.
+
+-------------------------------------------------------------------------------
+4.6 Resumen de pilares para diapositiva o exposicion
+-------------------------------------------------------------------------------
+
+Pilar             Resultado real             Sustento breve
+----------------  -------------------------  ---------------------------------
+Encapsulamiento   Si, parcial                Servicios ocultan SQL/OCR/PDF.
+Abstraccion       Si                         UI consume operaciones de alto nivel.
+Herencia          Si, minima                VentanaCobro hereda CTkToplevel.
+Polimorfismo      No demostrado              No hay jerarquias/interfaz de dominio.
+
+Frase recomendada:
+"El proyecto usa una estructura POO basada en clases de servicio e interfaz.
+Presenta encapsulamiento y abstraccion claros, herencia puntual de una ventana
+grafica y no presenta polimorfismo de dominio demostrable en el codigo actual."
+
+===============================================================================
+5. EVALUACION DE PROGRAMACION FUNCIONAL
+===============================================================================
+
+Veredicto:
+No es un proyecto de programacion funcional. Es principalmente orientado a
+objetos e imperativo, con recursos funcionales aislados de Python.
+
+Evidencia de elementos funcionales auxiliares:
+- Lambdas para eventos de interfaz y para ordenar eventos del reporte.
+- Lambda convertir en obtener_rankings().
+- Comprensiones de listas para serializar filas, graficos, rankings y controles.
+- Uso de map(int, box.xyxy[0]) y funciones como max(), sum() y sorted().
+- Funciones estaticas cercanas a transformaciones deterministas:
+  normalizar_placa() y formatear_placa().
+
+Razones por las que no se clasifica como funcional:
+- Existe estado mutable abundante en OptiParkingDesktop.
+- Se realizan efectos laterales: escritura SQLite, generacion de archivos,
+  camara, UI, threads y lectura del reloj.
+- No se observa composicion predominante de funciones puras ni estructuras
+  inmutables.
+
+Conclusion para la tarea:
+El proyecto tiene algunos recursos de estilo funcional, pero su estructura es
+orientada a objetos con flujo imperativo y persistencia con efectos laterales.
+
+===============================================================================
+6. INFORMACION COMPLETA PARA TRES DIAGRAMAS UML EN TEXTO
+===============================================================================
+
+Se proponen exactamente tres diagramas para representar el proyecto sin
+inventar clases ni acciones. Esta seccion entrega la informacion que debe
+dibujarse; no sustituye el diagrama grafico final.
+
+-------------------------------------------------------------------------------
+DIAGRAMA UML 1: DIAGRAMA DE CASOS DE USO
+-------------------------------------------------------------------------------
+
+Nombre del sistema dentro del rectangulo:
+  "OptiParking Desktop"
+
+Actores:
+1. Operador de camara
+   Persona que maneja ingreso/salida mediante captura automatica o manual.
+2. Administrador
+   Persona que consulta indicadores, configura parametros y exporta reportes.
+3. Camara fisica
+   Dispositivo externo que entrega cuadros de video.
+4. Motor YOLO/Tesseract
+   Servicios externos/librerias que detectan regiones y leen placa.
+5. Sistema de archivos / SQLite
+   Persistencia externa local para base, QR y documentos generados.
+
+Casos de uso del Operador de camara:
+- Seleccionar camara.
+- Definir rol de camara (Entrada o Salida).
+- Iniciar/detener video y reconocimiento.
+- Confirmar placa automaticamente.
+- Registrar placa manualmente como excepcion.
+- Registrar entrada vehicular.
+- Registrar salida detectada.
+- Confirmar pago.
+- Generar comprobante PDF.
+- Consultar movimientos y metricas operativas.
+
+Casos de uso del Administrador:
+- Iniciar sesion administrativa.
+- Consultar dashboard.
+- Consultar caja.
+- Consultar analitica, rankings y alertas.
+- Exportar reporte PDF.
+- Exportar reporte Excel.
+- Actualizar tarifa.
+- Actualizar capacidad.
+- Consultar/configurar camaras.
+- Importar base de datos compatible.
+
+Relaciones include que deben dibujarse:
+- "Confirmar placa automaticamente" <<include>> "Detectar region de placa".
+- "Confirmar placa automaticamente" <<include>> "Leer texto OCR".
+- "Registrar entrada vehicular" <<include>> "Validar placa".
+- "Registrar entrada vehicular" <<include>> "Validar ticket abierto".
+- "Registrar entrada vehicular" <<include>> "Generar comprobante PDF".
+- "Registrar salida detectada" <<include>> "Calcular tiempo y monto".
+- "Confirmar pago" <<include>> "Generar comprobante PDF".
+- "Exportar reporte PDF" <<include>> "Consultar reporte por periodo".
+- "Exportar reporte Excel" <<include>> "Consultar reporte por periodo".
+
+Relaciones extend que deben dibujarse:
+- "Registrar placa manualmente como excepcion" <<extend>>
+  "Confirmar placa automaticamente", condicion: OCR no logra lectura valida.
+- "Registrar incidencia PLACA_DUPLICADA" <<extend>>
+  "Registrar entrada vehicular", condicion: existe ticket abierto.
+- "Registrar incidencia SALIDA_SIN_INGRESO" <<extend>>
+  "Registrar salida detectada", condicion: no existe ticket abierto.
+
+Asociaciones actor-caso:
+- Camara fisica -> Iniciar/detener video y reconocimiento.
+- Motor YOLO/Tesseract -> Confirmar placa automaticamente.
+- SQLite/Sistema de archivos -> Registrar entrada, Confirmar pago, Exportar
+  reporte e Importar base de datos.
+
+-------------------------------------------------------------------------------
+DIAGRAMA UML 2: DIAGRAMA DE CLASES
+-------------------------------------------------------------------------------
+
+Clases reales a colocar:
+
+1. OptiParkingDesktop
+Responsabilidad: interfaz Flet y coordinacion general.
+Atributos principales:
+- page: ft.Page
+- db: DatabaseManager
+- view: str
+- role: str | None
+- detector: PlateDetector | None
+- ocr: OCREngine | None
+- camera
+- camera_running: bool
+- tracked_plates: dict
+- pending_ocr_crops: dict
+- pending_auto_events: deque
+- rate, capacity, report_start, report_end: controles UI
+Metodos principales:
++ show_welcome()
++ validate_admin(dialog)
++ enter_camera()
++ dashboard_view()
++ camera_view()
++ start_camera()
++ stop_camera()
++ live_camera_loop(session, stop_event)
++ detection_loop(session, stop_event)
++ analyze_tracking_result(frame)
++ ocr_loop(session, stop_event)
++ execute_operation(plate, automatic, track_id)
++ payment_dialog(ticket)
++ complete_payment(dialog, ticket, method)
++ cash_view()
++ analytics_view()
++ settings_view()
++ export_pdf(event)
++ export_excel(event)
+
+2. DatabaseManager
+Responsabilidad: persistencia SQLite y reglas de negocio.
+Atributos:
+- database_path: str
+- ESTADOS_ABIERTOS = ("ACTIVO", "PENDIENTE_PAGO")
+Metodos:
++ inicializar_schema()
++ importar_base_datos(source_path)
++ obtener_conexion()
++ normalizar_placa(placa) {static}
++ formatear_placa(placa) {static}
++ procesar_entrada(placa, id_camara, tipo_vehiculo, tarifa_actual, nombre_playa)
++ registrar_salida_detectada(placa, id_camara)
++ registrar_pago(id_ticket, metodo_pago)
++ obtener_ticket_por_token(token)
++ obtener_historial(placa)
++ obtener_tarifa_activa(tipo_vehiculo)
++ actualizar_tarifa(tarifa_hora, tipo_vehiculo)
++ obtener_capacidad_total()
++ actualizar_capacidad_total(capacidad)
++ obtener_resumen()
++ obtener_analitica()
++ obtener_caja()
++ obtener_reporte(fecha_inicio, fecha_fin)
++ obtener_rankings()
++ obtener_alertas()
++ obtener_usuarios()
+- _calcular_importe(hora_ingreso, tarifa_hora, hora_salida) {static}
+- _serializar_ticket(row)
+- _migrar_tickets(conn)
+
+3. PlateDetector
+Responsabilidad: carga y ejecucion del modelo de deteccion/seguimiento.
+Atributos:
+- model: YOLO
+Metodos:
++ __init__(model_path)
++ track(frame)
+
+4. OCREngine
+Responsabilidad: extraer placa alfanumerica de una imagen recortada.
+Atributos:
+- config: str
+Metodos:
++ __init__(tesseract_path)
++ extract_plate(crop): str
+
+5. TicketGenerator
+Responsabilidad: generar comprobante individual PDF con QR.
+Atributos:
+- QR_DIR: str
+Metodos:
++ generar_ticket(datos) {class}
+- _generar_pdf(datos, qr_path, pdf_path, preview_path) {class}
+- _font(size, bold) {static}
+
+6. ReportGenerator
+Responsabilidad: generar reportes de caja.
+Atributos:
+- OUTPUT_DIR: str
+Metodos:
++ generar_pdf_diario(reporte, preview_path, output_dir) {class}
++ generar_csv_tickets(tickets, fecha, output_dir) {class}
++ generar_excel_reporte(reporte, output_dir) {class}
+- _pagina_base(titulo, fecha) {class}
+- _pagina_resumen(reporte) {class}
+- _pagina_tickets(reporte, tickets, offset) {class}
+
+7. VentanaCobro
+Responsabilidad: ventana modal de cobro en CustomTkinter.
+Atributos:
+- parent
+- datos: dict
+- callback_confirmar
+- callback_cancelar
+- metodo_pago
+Metodos:
++ __init__(parent, datos_ticket, path_qr, callback_confirmar, callback_cancelar)
++ ejecutar_pago()
++ on_closing()
+
+Clase externa necesaria para expresar herencia:
+8. CTkToplevel <<framework>>
+Relacion:
+- VentanaCobro --|> CTkToplevel
+  Tipo UML: generalizacion/herencia; triangulo vacio apuntando a CTkToplevel.
+
+Relaciones entre clases reales:
+- OptiParkingDesktop *-- DatabaseManager
+  Tipo: composicion, porque crea `self.db = DatabaseManager()` y lo usa
+  durante la vida de la aplicacion.
+- OptiParkingDesktop o-- PlateDetector
+  Tipo: agregacion/uso diferido, creado al iniciar deteccion.
+- OptiParkingDesktop o-- OCREngine
+  Tipo: agregacion/uso diferido, creado al iniciar OCR.
+- OptiParkingDesktop ..> TicketGenerator
+  Tipo: dependencia; invoca metodos de clase para generar comprobante.
+- OptiParkingDesktop ..> ReportGenerator
+  Tipo: dependencia; invoca exportaciones de reportes.
+- VentanaCobro ..> datos_ticket
+  Tipo: dependencia de estructura de datos; no conectarla a OptiParkingDesktop
+  como uso activo obligatorio, ya que el flujo Flet revisado posee dialogo propio.
+
+Entidades de persistencia como notas o clases estereotipadas <<table>>:
+
+vehiculos <<table>>
+- id_vehiculo: INTEGER PK
+- placa: TEXT UNIQUE NOT NULL
+- tipo_vehiculo: TEXT
+- created_at: TEXT
+
+tickets <<table>>
+- id_ticket: INTEGER PK
+- id_vehiculo: INTEGER FK
+- nombre_playa: TEXT
+- tipo_vehiculo: TEXT
+- hora_ingreso: TEXT
+- hora_salida: TEXT nullable
+- tiempo_total: TEXT nullable
+- monto_total: REAL nullable
+- tarifa_hora: REAL
+- estado: TEXT
+- qr_token: TEXT UNIQUE
+- qr_url: TEXT
+- fecha_pago: TEXT nullable
+- metodo_pago: TEXT nullable
+- camara_entrada_id: INTEGER FK
+- camara_salida_id: INTEGER FK
+
+camaras <<table>>
+- id_camara: INTEGER PK
+- nombre: TEXT
+- tipo: TEXT {ENTRADA, SALIDA, HIBRIDA}
+- estado: TEXT
+- url_origen: TEXT
+
+tarifas <<table>>
+- id_tarifa: INTEGER PK
+- tipo_vehiculo: TEXT
+- tarifa_hora: REAL
+- activa: INTEGER
+- updated_at: TEXT
+
+usuarios <<table>>
+- id_usuario: INTEGER PK
+- nombre: TEXT UNIQUE
+- rol: TEXT
+- activo: INTEGER
+
+incidencias <<table>>
+- id_incidencia: INTEGER PK
+- tipo: TEXT
+- descripcion: TEXT
+- placa: TEXT nullable
+- created_at: TEXT
+- resuelta: INTEGER
+
+configuraciones <<table>>
+- clave: TEXT PK
+- valor: TEXT
+- updated_at: TEXT
+
+Relaciones de tablas que pueden incorporarse en el diagrama de clases:
+- vehiculos "1" -- "0..*" tickets: un vehiculo puede tener muchos tickets
+  historicos; cada ticket pertenece a un vehiculo.
+- camaras "1" -- "0..*" tickets: una camara puede intervenir como entrada o
+  salida de multiples tickets; las FK en ticket pueden ser nulas.
+- DatabaseManager ..> todas las tablas <<table>>: crea y consulta persistencia.
+
+No dibujar como existentes:
+- No dibujar clases Vehiculo, Ticket, Pago, Administrador o Tarifa como clases
+  Python de dominio; solo pueden aparecer con estereotipo <<table>>.
+- No dibujar subclases de formas de pago porque no existen en el codigo.
+
+-------------------------------------------------------------------------------
+DIAGRAMA UML 3: DIAGRAMA DE SECUENCIA DEL FLUJO COMPLETO ENTRADA-SALIDA-PAGO
+-------------------------------------------------------------------------------
+
+Objetivo:
+Representar la operacion principal automatica desde la lectura de la placa
+hasta el pago y el comprobante.
+
+Lineas de vida en orden horizontal:
+1. Operador
+2. OptiParkingDesktop
+3. Camara fisica
+4. PlateDetector
+5. OCREngine
+6. DatabaseManager
+7. SQLite
+8. TicketGenerator
+
+Secuencia para entrada automatica:
+1. Operador -> OptiParkingDesktop: seleccionar rol "Entrada" e iniciar camara.
+2. OptiParkingDesktop -> Camara fisica: abrir captura de video.
+3. Camara fisica --> OptiParkingDesktop: frame.
+4. OptiParkingDesktop -> PlateDetector: track(frame).
+5. PlateDetector --> OptiParkingDesktop: cajas y track_id.
+6. OptiParkingDesktop -> OCREngine: extract_plate(recorte).
+7. OCREngine --> OptiParkingDesktop: lectura de 6 caracteres.
+8. Repetir 3 lecturas; OptiParkingDesktop confirma si el mejor candidato tiene
+   al menos 2 votos.
+9. OptiParkingDesktop -> DatabaseManager: procesar_entrada(placa, tarifa).
+10. DatabaseManager -> SQLite: buscar/crear vehiculo y buscar ticket abierto.
+
+Fragmento alternativo `alt` de entrada:
+- Rama [no hay ticket abierto]:
+  11. DatabaseManager -> SQLite: INSERT ticket estado ACTIVO, token y QR URL.
+  12. SQLite --> DatabaseManager: ticket persistido.
+  13. DatabaseManager --> OptiParkingDesktop: ticket activo.
+  14. OptiParkingDesktop -> TicketGenerator: generar_ticket(ticket).
+  15. TicketGenerator --> OptiParkingDesktop: ruta PDF de ingreso.
+  16. OptiParkingDesktop --> Operador: notificar ingreso registrado.
+- Rama [ya existe ACTIVO o PENDIENTE_PAGO]:
+  11b. DatabaseManager -> SQLite: INSERT incidencia PLACA_DUPLICADA.
+  12b. DatabaseManager --> OptiParkingDesktop: rechazo.
+  13b. OptiParkingDesktop --> Operador: mostrar error.
+
+Secuencia para salida y cobro:
+17. Operador -> OptiParkingDesktop: seleccionar rol "Salida" o capturar placa.
+18. Se repiten deteccion, OCR y confirmacion (mensajes 2 a 8).
+19. OptiParkingDesktop -> DatabaseManager: registrar_salida_detectada(placa).
+20. DatabaseManager -> SQLite: buscar ticket ACTIVO o PENDIENTE_PAGO.
+
+Fragmento alternativo `alt` de salida:
+- Rama [ticket ACTIVO encontrado]:
+  21. DatabaseManager -> DatabaseManager: _calcular_importe(entrada, tarifa, ahora).
+  22. DatabaseManager -> SQLite: UPDATE salida, tiempo, monto,
+      estado=PENDIENTE_PAGO.
+  23. DatabaseManager --> OptiParkingDesktop: ticket pendiente con monto.
+  24. OptiParkingDesktop --> Operador: mostrar dialogo de cobro.
+  25. Operador -> OptiParkingDesktop: elegir metodo y confirmar.
+  26. OptiParkingDesktop -> DatabaseManager: registrar_pago(ticketId, metodo).
+  27. DatabaseManager -> SQLite: UPDATE estado=PAGADO, fecha_pago, metodo_pago.
+  28. DatabaseManager --> OptiParkingDesktop: ticket pagado.
+  29. OptiParkingDesktop -> TicketGenerator: generar_ticket(ticket pagado).
+  30. TicketGenerator --> OptiParkingDesktop: PDF final.
+  31. OptiParkingDesktop --> Operador: pago confirmado/comprobante.
+- Rama [no existe ingreso abierto]:
+  21b. DatabaseManager -> SQLite: INSERT incidencia SALIDA_SIN_INGRESO.
+  22b. DatabaseManager --> OptiParkingDesktop: rechazo.
+  23b. OptiParkingDesktop --> Operador: mostrar error.
+
+Fragmento opcional `opt` que puede agregarse:
+- [OCR no confirma placa] Operador -> OptiParkingDesktop:
+  ingresar placa manualmente; desde alli se invoca el mismo
+  execute_operation() y continua el flujo de entrada o salida.
+
+===============================================================================
+7. CONCLUSIONES PARA PRESENTAR
+===============================================================================
+
+1. OptiParking resuelve un problema operativo real: registrar ingreso,
+   salida, permanencia, pago y reportes de un estacionamiento.
+2. La arquitectura es principalmente POO, organizada por clases de servicio y
+   una clase controladora de interfaz.
+3. Los pilares verificables son encapsulamiento parcial, abstraccion clara y
+   herencia puntual; no se debe afirmar polimorfismo de dominio.
+4. La programacion funcional solo aparece como apoyo mediante lambdas,
+   comprensiones y transformaciones, no como paradigma central.
+5. Las reglas matematicas de cobro, ocupacion, proyeccion y reportes estan
+   implementadas explicitamente y pueden explicarse con formulas.
+6. Existen resultados persistidos verificables: tickets, pagos, incidencias,
+   configuracion y reportes PDF.
+7. Para futuras mejoras academicas, el proyecto podria incorporar clases de
+   dominio e interfaces polimorficas; esa mejora no forma parte del codigo
+   actualmente evaluado.
+
+FIN DEL INFORME
